@@ -128,6 +128,21 @@ class Application : android.app.Application() {
             }
         }
 
+        // AwgParamsSync: периодически тянуть актуальные obfs с сервера (суточная
+        // ротация обфускации в 04:00 UTC) и переприменять к поднятым туннелям —
+        // иначе статичный конфиг после ротации отвалится. Живёт пока жив процесс
+        // (т.е. пока поднят VPN-сервис). Первый прогон сразу, далее каждые 15 мин.
+        coroutineScope.launch(Dispatchers.IO) {
+            while (true) {
+                try {
+                    org.amnezia.awg.util.AwgParamsSync.sync(tunnelManager)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "AwgParamsSync: ${e.message}")
+                }
+                kotlinx.coroutines.delay(15 * 60 * 1000L)
+            }
+        }
+
         if (BuildConfig.DEBUG) {
             StrictMode.setVmPolicy(VmPolicy.Builder().detectAll().penaltyLog().build())
             StrictMode.setThreadPolicy(ThreadPolicy.Builder().detectAll().penaltyLog().build())
